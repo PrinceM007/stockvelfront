@@ -1,0 +1,44 @@
+/* Chart Container Styling */
+.chart-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* Perfect alignment for grid items */
+.MuiGrid-item {
+  display: flex;
+}
+
+/* Equal height cards */
+.equal-height-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.equal-height-card .MuiCardContent-root {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Chart responsive sizing */
+.chart-responsive {
+  width: 100%;
+  position: relative;
+}
+
+.chart-responsive::before {
+  content: '';
+  display: block;
+  padding-top: 56.25%; /* 16:9 Aspect Ratio */
+}
+
+.chart-responsive > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
