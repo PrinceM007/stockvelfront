@@ -657,38 +657,7 @@ const DashboardLayout = () => {
               </Stack>
 
               {/* Mini Stats */}
-              <Stack direction="row" spacing={3} divider={<Divider orientation="vertical" flexItem sx={{ bgcolor: alpha('#fff', 0.2) }} />}>
-                <Tooltip title="Total Members">
-                  <Box sx={{ textAlign: 'center' }}>
-                    <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
-                      Members
-                    </Typography>
-                    <Typography variant="body2" fontWeight={700}>
-                      {stats.members}
-                    </Typography>
-                  </Box>
-                </Tooltip>
-                <Tooltip title="Total Contributions">
-                  <Box sx={{ textAlign: 'center' }}>
-                    <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
-                      Contributions
-                    </Typography>
-                    <Typography variant="body2" fontWeight={700}>
-                      {formatCurrency(stats.contributions)}
-                    </Typography>
-                  </Box>
-                </Tooltip>
-                <Tooltip title="Active Loans">
-                  <Box sx={{ textAlign: 'center' }}>
-                    <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
-                      Loans
-                    </Typography>
-                    <Typography variant="body2" fontWeight={700}>
-                      {stats.loans}
-                    </Typography>
-                  </Box>
-                </Tooltip>
-              </Stack>
+              
             </Box>
           </Box>
 
