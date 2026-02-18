@@ -104,6 +104,10 @@ import {
   HourglassEmpty,
   AccountCircle,
   ContactPage,
+  Store,
+  GroupWork,
+  FolderShared,
+  Category,
 } from '@mui/icons-material';
 import { membersService } from '../services/members.service';
 import { format, parseISO, isWithinInterval, subDays, formatDistanceToNow } from 'date-fns';
@@ -139,6 +143,10 @@ const Members = () => {
   const [error, setError] = useState('');
   const [apiError, setApiError] = useState('');
   
+  // Groups state
+  const [groups, setGroups] = useState([]);
+  const [loadingGroups, setLoadingGroups] = useState(false);
+  
   // Pagination & Search
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -147,7 +155,8 @@ const Members = () => {
   const [filter, setFilter] = useState('all');
   const [sortBy, setSortBy] = useState('name');
   const [sortOrder, setSortOrder] = useState('asc');
-  const [viewMode, setViewMode] = useState('table'); // 'table' or 'grid'
+  const [viewMode, setViewMode] = useState('table');
+  const [selectedGroupFilter, setSelectedGroupFilter] = useState('all');
   
   // Dialogs
   const [openDialog, setOpenDialog] = useState(false);
@@ -169,6 +178,7 @@ const Members = () => {
     username: '',
     password: '',
     groupId: '',
+    groupName: '',
     role: 'Member',
     isActive: true,
     notes: '',
@@ -192,10 +202,12 @@ const Members = () => {
     active: 0,
     inactive: 0,
     newThisWeek: 0,
+    groupStats: {},
   });
   
-  // Local storage key
+  // Local storage keys
   const RECENT_REGISTRATIONS_KEY = 'stokvels_recent_member_registrations_v2';
+  const STOKVEL_PRODUCTS_KEY = 'stokvel_products';
   const currentUserGroupId = localStorage.getItem('currentGroupId') || 'default-group';
 
   // Debounced search
@@ -212,8 +224,8 @@ const Members = () => {
     console.log('🚀 Members component mounted');
     fetchMembers();
     fetchRecentRegistrations();
+    fetchGroups();
     
-    // Set up auto-refresh every 2 minutes
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
         fetchMembers(true);
@@ -236,18 +248,118 @@ const Members = () => {
       const allMembers = [...members, ...recentRegistrations];
       applyFiltersAndSorting(allMembers);
     }
-  }, [members, recentRegistrations, searchDebounced, filter, sortBy, sortOrder]);
+  }, [members, recentRegistrations, searchDebounced, filter, sortBy, sortOrder, selectedGroupFilter]);
 
-  // Pre-fill groupId
-  useEffect(() => {
-    if (currentUserGroupId && !newMember.groupId) {
-      setNewMember(prev => ({
-        ...prev,
-        groupId: currentUserGroupId,
-        username: prev.email || ''
-      }));
+  // Fetch available groups
+  const fetchGroups = async () => {
+    try {
+      setLoadingGroups(true);
+      console.log('🔍 Loading groups from localStorage...');
+      
+      const savedProducts = localStorage.getItem(STOKVEL_PRODUCTS_KEY);
+      const groupsList = [];
+      
+      if (savedProducts) {
+        try {
+          const products = JSON.parse(savedProducts);
+          if (Array.isArray(products) && products.length > 0) {
+            const uniqueGroups = {};
+            products.forEach(product => {
+              if (product.groupId && product.name) {
+                if (!uniqueGroups[product.groupId]) {
+                  uniqueGroups[product.groupId] = {
+                    id: product.groupId,
+                    name: product.name,
+                    productCount: 1,
+                    category: product.category,
+                    totalAmount: product.totalAmount,
+                    currentMembers: product.currentMembers
+                  };
+                } else {
+                  uniqueGroups[product.groupId].productCount++;
+                  uniqueGroups[product.groupId].currentMembers += product.currentMembers || 0;
+                }
+              }
+            });
+            
+            Object.values(uniqueGroups).forEach(group => {
+              groupsList.push({
+                id: group.id,
+                name: group.name,
+                label: `${group.name}`,
+                productCount: group.productCount,
+                category: group.category,
+                totalAmount: group.totalAmount,
+                currentMembers: group.currentMembers
+              });
+            });
+          }
+        } catch (parseError) {
+          console.error('❌ Error parsing products:', parseError);
+        }
+      }
+      
+      if (groupsList.length === 0) {
+        console.log('ℹ️ No groups found in products, creating defaults');
+        groupsList.push(
+          { id: 'main-group', name: 'Main Stokvel Group', label: 'Main Stokvel Group', productCount: 1, category: 'savings' },
+          { id: 'savings-group', name: 'Savings Group', label: 'Savings Group', productCount: 1, category: 'savings' },
+          { id: 'investment-group', name: 'Investment Group', label: 'Investment Group', productCount: 1, category: 'investment' },
+          { id: 'emergency-group', name: 'Emergency Fund', label: 'Emergency Fund', productCount: 1, category: 'emergency' }
+        );
+      }
+      
+      if (currentUserGroupId && !groupsList.find(g => g.id === currentUserGroupId)) {
+        groupsList.unshift({
+          id: currentUserGroupId,
+          name: `My Group (${currentUserGroupId})`,
+          label: `My Group (${currentUserGroupId})`,
+          productCount: 1,
+          category: 'default'
+        });
+      }
+      
+      console.log('✅ Loaded groups:', groupsList);
+      setGroups(groupsList);
+      
+      if (groupsList.length > 0 && !newMember.groupId) {
+        const defaultGroup = groupsList.find(g => g.id === currentUserGroupId) || groupsList[0];
+        setNewMember(prev => ({
+          ...prev,
+          groupId: defaultGroup.id,
+          groupName: defaultGroup.name,
+          username: prev.email || ''
+        }));
+      }
+      
+    } catch (error) {
+      console.error('❌ Error loading groups:', error);
+      const defaultGroups = [
+        { id: 'default-group', name: 'Default Group', label: 'Default Group', productCount: 1, category: 'default' },
+        { id: 'main-group', name: 'Main Stokvel Group', label: 'Main Stokvel Group', productCount: 1, category: 'savings' },
+      ];
+      setGroups(defaultGroups);
+      
+      if (!newMember.groupId) {
+        setNewMember(prev => ({
+          ...prev,
+          groupId: 'default-group',
+          groupName: 'Default Group',
+          username: prev.email || ''
+        }));
+      }
+    } finally {
+      setLoadingGroups(false);
     }
-  }, [currentUserGroupId]);
+  };
+
+  const handleGroupChange = (groupId, groupName) => {
+    setNewMember(prev => ({
+      ...prev,
+      groupId: groupId,
+      groupName: groupName
+    }));
+  };
 
   const showSnackbar = (message, severity = 'success') => {
     setSnackbarMessage(message);
@@ -289,16 +401,13 @@ const Members = () => {
         data: data
       });
       
-      // Handle different response formats
       let membersArray = [];
       let totalCount = 0;
       
       if (Array.isArray(data)) {
-        // Response is an array
         membersArray = data;
         totalCount = data.length;
       } else if (data && typeof data === 'object') {
-        // Response is an object with items property
         if (Array.isArray(data.items)) {
           membersArray = data.items;
           totalCount = data.totalCount || data.items.length;
@@ -312,7 +421,6 @@ const Members = () => {
           membersArray = data.members;
           totalCount = data.totalCount || data.members.length;
         } else {
-          // Try to extract any array from the object
           const arrayKeys = Object.keys(data).filter(key => Array.isArray(data[key]));
           if (arrayKeys.length > 0) {
             membersArray = data[arrayKeys[0]];
@@ -335,7 +443,6 @@ const Members = () => {
       setApiError(errorMessage);
       showSnackbar(errorMessage, 'error');
       
-      // Set empty array to prevent iteration errors
       setMembers([]);
       setFilteredMembers([]);
       
@@ -384,7 +491,8 @@ const Members = () => {
           (member.email && member.email.toLowerCase().includes(searchLower)) ||
           (member.phone && member.phone.toLowerCase().includes(searchLower)) ||
           (member.username && member.username.toLowerCase().includes(searchLower)) ||
-          (member.role && member.role.toLowerCase().includes(searchLower))
+          (member.role && member.role.toLowerCase().includes(searchLower)) ||
+          (member.groupName && member.groupName.toLowerCase().includes(searchLower))
         );
       });
     }
@@ -394,6 +502,14 @@ const Members = () => {
       filtered = filtered.filter(member => {
         if (!member) return false;
         return filter === 'active' ? member.isActive : !member.isActive;
+      });
+    }
+    
+    // Apply group filter
+    if (selectedGroupFilter !== 'all') {
+      filtered = filtered.filter(member => {
+        if (!member) return false;
+        return member.groupId === selectedGroupFilter;
       });
     }
     
@@ -419,6 +535,11 @@ const Members = () => {
           const roleB = b.role || '';
           comparison = roleA.localeCompare(roleB);
           break;
+        case 'group':
+          const groupA = a.groupName || a.groupId || '';
+          const groupB = b.groupName || b.groupId || '';
+          comparison = groupA.localeCompare(groupB);
+          break;
         default:
           comparison = 0;
       }
@@ -428,7 +549,30 @@ const Members = () => {
     
     console.log('✅ Filtered members:', filtered.length);
     
-    // Calculate stats from filtered data (which includes both API and local)
+    // Calculate group statistics
+    const groupStats = {};
+    filtered.forEach(member => {
+      const groupId = member.groupId || 'ungrouped';
+      const groupName = member.groupName || 'Ungrouped';
+      
+      if (!groupStats[groupId]) {
+        groupStats[groupId] = {
+          name: groupName,
+          total: 0,
+          active: 0,
+          inactive: 0,
+          id: groupId
+        };
+      }
+      
+      groupStats[groupId].total++;
+      if (member.isActive) {
+        groupStats[groupId].active++;
+      } else {
+        groupStats[groupId].inactive++;
+      }
+    });
+    
     const totalMembers = filtered.length;
     const activeMembers = filtered.filter(m => m.isActive).length;
     const inactiveMembers = filtered.filter(m => !m.isActive).length;
@@ -449,6 +593,7 @@ const Members = () => {
       active: activeMembers,
       inactive: inactiveMembers,
       newThisWeek,
+      groupStats,
     });
     
     setFilteredMembers(filtered);
@@ -457,6 +602,9 @@ const Members = () => {
   const saveRecentRegistration = useCallback((memberData) => {
     try {
       console.log('💾 Starting to save registration:', memberData);
+      
+      const selectedGroup = groups.find(g => g.id === memberData.groupId);
+      const groupName = selectedGroup ? selectedGroup.name : memberData.groupName || 'Unknown Group';
       
       const registrationRecord = {
         id: `local_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -467,6 +615,7 @@ const Members = () => {
         username: memberData.username || '',
         password: memberData.password || '',
         groupId: memberData.groupId || currentUserGroupId,
+        groupName: groupName,
         role: memberData.role || 'Member',
         isActive: memberData.isActive !== false,
         notes: memberData.notes || '',
@@ -478,7 +627,6 @@ const Members = () => {
       
       console.log('📝 Created registration record:', registrationRecord);
       
-      // Get existing registrations
       let existing = [];
       try {
         const saved = localStorage.getItem(RECENT_REGISTRATIONS_KEY);
@@ -490,10 +638,8 @@ const Members = () => {
         console.error('❌ Error parsing existing registrations:', parseError);
       }
       
-      // Add new registration to beginning
       const updated = [registrationRecord, ...existing].slice(0, 100);
       
-      // Save to localStorage
       localStorage.setItem(RECENT_REGISTRATIONS_KEY, JSON.stringify(updated));
       console.log('✅ Saved to localStorage. Total:', updated.length);
       
@@ -505,10 +651,9 @@ const Members = () => {
       showSnackbar('Warning: Could not save registration locally', 'warning');
       return null;
     }
-  }, [currentUserGroupId]);
+  }, [groups, currentUserGroupId]);
 
   const handleAddMember = async () => {
-    // Validate required fields
     const requiredFields = ['firstName', 'lastName', 'email', 'username', 'password', 'groupId'];
     const missingFields = requiredFields.filter(field => !newMember[field]?.trim());
     
@@ -517,16 +662,19 @@ const Members = () => {
       return;
     }
 
-    // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(newMember.email)) {
       setAddError('Please enter a valid email address');
       return;
     }
 
-    // Validate password strength
     if (newMember.password.length < 6) {
       setAddError('Password must be at least 6 characters long');
+      return;
+    }
+
+    if (!newMember.groupId) {
+      setAddError('Please select a group for the member');
       return;
     }
 
@@ -538,17 +686,20 @@ const Members = () => {
     try {
       console.log('🚀 Creating member with data:', newMember);
       
-      // STEP 1: Register via API
+      const selectedGroup = groups.find(g => g.id === newMember.groupId);
+      const registrationData = {
+        ...newMember,
+        groupName: selectedGroup ? selectedGroup.name : 'Unknown Group'
+      };
+      
       const result = await membersService.createMember(newMember);
       console.log('✅ API registration successful:', result);
       
-      // STEP 2: Save to local storage
-      const localRecord = saveRecentRegistration(newMember);
+      const localRecord = saveRecentRegistration(registrationData);
       console.log('✅ Local storage save successful:', localRecord);
       
-      // STEP 3: Show success message
       setRegistrationSuccess({
-        ...newMember,
+        ...registrationData,
         message: 'Registration successful! User can now log in.',
         localRecord: localRecord,
         apiResponse: result,
@@ -557,7 +708,6 @@ const Members = () => {
       
       showSnackbar('Member registered successfully!', 'success');
       
-      // STEP 4: Reset form
       setNewMember({
         firstName: '',
         lastName: '',
@@ -565,7 +715,8 @@ const Members = () => {
         phone: '',
         username: '',
         password: '',
-        groupId: currentUserGroupId,
+        groupId: newMember.groupId,
+        groupName: newMember.groupName,
         role: 'Member',
         isActive: true,
         notes: '',
@@ -575,7 +726,6 @@ const Members = () => {
         address: '',
       });
       
-      // STEP 5: Refresh data
       fetchMembers();
       
     } catch (err) {
@@ -601,9 +751,13 @@ const Members = () => {
       setAddError(errorMessage);
       showSnackbar(errorMessage, 'error');
       
-      // Even if API fails, try to save locally
       try {
-        const localRecord = saveRecentRegistration(newMember);
+        const selectedGroup = groups.find(g => g.id === newMember.groupId);
+        const registrationData = {
+          ...newMember,
+          groupName: selectedGroup ? selectedGroup.name : 'Unknown Group'
+        };
+        const localRecord = saveRecentRegistration(registrationData);
         if (localRecord) {
           showSnackbar('Member saved locally. API registration failed.', 'warning');
         }
@@ -618,9 +772,7 @@ const Members = () => {
   const handleDelete = async () => {
     if (selectedMember) {
       try {
-        // Check if it's a local record
         if (selectedMember.isLocalRecord) {
-          // Remove from local storage
           const saved = localStorage.getItem(RECENT_REGISTRATIONS_KEY);
           if (saved) {
             const registrations = JSON.parse(saved);
@@ -629,7 +781,6 @@ const Members = () => {
             setRecentRegistrations(updated);
           }
         } else {
-          // Delete from API
           await membersService.deleteMember(selectedMember.id);
           fetchMembers();
         }
@@ -700,6 +851,7 @@ const Members = () => {
         username: member.username,
         role: member.role,
         groupId: member.groupId,
+        groupName: member.groupName,
         isActive: member.isActive,
         joinedAt: member.joinedAt || member.registeredAt,
         isLocalRecord: member.isLocalRecord || false
@@ -764,6 +916,7 @@ const Members = () => {
   };
 
   const resetAddForm = () => {
+    const defaultGroup = groups.length > 0 ? groups[0] : null;
     setNewMember({
       firstName: '',
       lastName: '',
@@ -771,7 +924,8 @@ const Members = () => {
       phone: '',
       username: '',
       password: '',
-      groupId: currentUserGroupId,
+      groupId: defaultGroup ? defaultGroup.id : '',
+      groupName: defaultGroup ? defaultGroup.name : '',
       role: 'Member',
       isActive: true,
       notes: '',
@@ -934,7 +1088,20 @@ const Members = () => {
           </IconButton>
         }
         title={`${member.firstName || ''} ${member.lastName || ''}`}
-        subheader={member.role}
+        subheader={
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Typography variant="caption">{member.role}</Typography>
+            {member.groupName && (
+              <Chip
+                label={member.groupName}
+                size="small"
+                color="info"
+                variant="outlined"
+                icon={<FolderShared fontSize="small" />}
+              />
+            )}
+          </Stack>
+        }
       />
       <CardContent>
         <Stack spacing={1}>
@@ -946,20 +1113,30 @@ const Members = () => {
               {member.phone}
             </Typography>
           )}
-          <Chip
-            label={member.isActive ? 'Active' : 'Inactive'}
-            size="small"
-            color={member.isActive ? 'success' : 'error'}
-            icon={member.isActive ? <CheckCircle /> : <ErrorIcon />}
-          />
-          {member.isLocalRecord && (
-            <Chip
-              label="Local"
-              size="small"
-              color="warning"
-              variant="outlined"
-            />
+          {member.groupName && (
+            <Stack direction="row" alignItems="center" spacing={0.5}>
+              <FolderShared fontSize="small" color="action" />
+              <Typography variant="caption" color="text.secondary">
+                {member.groupName}
+              </Typography>
+            </Stack>
           )}
+          <Stack direction="row" spacing={1}>
+            <Chip
+              label={member.isActive ? 'Active' : 'Inactive'}
+              size="small"
+              color={member.isActive ? 'success' : 'error'}
+              icon={member.isActive ? <CheckCircle /> : <ErrorIcon />}
+            />
+            {member.isLocalRecord && (
+              <Chip
+                label="Local"
+                size="small"
+                color="warning"
+                variant="outlined"
+              />
+            )}
+          </Stack>
         </Stack>
       </CardContent>
       <CardActions>
@@ -1054,6 +1231,7 @@ const Members = () => {
                 <TableCell>Member</TableCell>
                 <TableCell>Contact</TableCell>
                 <TableCell>Role</TableCell>
+                <TableCell>Group</TableCell>
                 <TableCell>Status</TableCell>
                 <TableCell>Joined</TableCell>
                 <TableCell>Source</TableCell>
@@ -1101,6 +1279,23 @@ const Members = () => {
                       color={getRoleColor(member.role)}
                       variant="outlined"
                     />
+                  </TableCell>
+                  <TableCell>
+                    {member.groupName ? (
+                      <Tooltip title={member.groupId}>
+                        <Chip
+                          label={member.groupName}
+                          size="small"
+                          color="info"
+                          variant="outlined"
+                          icon={<FolderShared fontSize="small" />}
+                        />
+                      </Tooltip>
+                    ) : (
+                      <Typography variant="caption" color="text.secondary">
+                        No group
+                      </Typography>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Chip
@@ -1263,8 +1458,11 @@ const Members = () => {
             >
               <Tooltip title="Refresh data">
                 <IconButton
-                  onClick={() => fetchMembers()}
-                  disabled={refreshing}
+                  onClick={() => {
+                    fetchMembers();
+                    fetchGroups();
+                  }}
+                  disabled={refreshing || loadingGroups}
                   sx={{
                     bgcolor: 'rgba(255,255,255,0.2)',
                     color: 'white',
@@ -1272,7 +1470,7 @@ const Members = () => {
                   }}
                 >
                   <Refresh sx={{ 
-                    animation: refreshing ? 'spin 1s linear infinite' : 'none',
+                    animation: refreshing || loadingGroups ? 'spin 1s linear infinite' : 'none',
                     '@keyframes spin': { '0%': { transform: 'rotate(0deg)' }, '100%': { transform: 'rotate(360deg)' } }
                   }} />
                 </IconButton>
@@ -1364,6 +1562,17 @@ const Members = () => {
                 fontWeight: 600,
               }}
             />
+            <Chip 
+              icon={<FolderShared sx={{ color: 'white' }} />} 
+              label={`${Object.keys(stats.groupStats).length} Groups`}
+              variant="filled"
+              size="small"
+              sx={{ 
+                bgcolor: 'rgba(255,255,255,0.2)',
+                color: 'white',
+                fontWeight: 600,
+              }}
+            />
           </Stack>
         </Paper>
       </Grow>
@@ -1399,11 +1608,11 @@ const Members = () => {
         </Grid>
         <Grid item xs={6} sm={3}>
           <StatsCard 
-            title="New This Week"
-            value={stats.newThisWeek}
-            icon={<TrendingUp />}
+            title="Available Groups"
+            value={Object.keys(stats.groupStats).length}
+            icon={<FolderShared />}
             color="info"
-            subtitle="Recent registrations"
+            subtitle="Groups with members"
           />
         </Grid>
       </Grid>
@@ -1416,7 +1625,7 @@ const Members = () => {
               <TextField
                 fullWidth
                 variant="outlined"
-                placeholder="Search members by name, email, phone..."
+                placeholder="Search members by name, email, phone, or group..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 InputProps={{
@@ -1446,6 +1655,22 @@ const Members = () => {
                 </FormControl>
                 
                 <FormControl size="small" sx={{ minWidth: 120 }}>
+                  <InputLabel>Group</InputLabel>
+                  <Select
+                    value={selectedGroupFilter}
+                    label="Group"
+                    onChange={(e) => setSelectedGroupFilter(e.target.value)}
+                  >
+                    <MenuItem value="all">All Groups</MenuItem>
+                    {Object.entries(stats.groupStats).map(([groupId, group]) => (
+                      <MenuItem key={groupId} value={groupId}>
+                        {group.name} ({group.total})
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+                
+                <FormControl size="small" sx={{ minWidth: 120 }}>
                   <InputLabel>Sort By</InputLabel>
                   <Select
                     value={sortBy}
@@ -1455,6 +1680,7 @@ const Members = () => {
                     <MenuItem value="name">Name</MenuItem>
                     <MenuItem value="date">Join Date</MenuItem>
                     <MenuItem value="role">Role</MenuItem>
+                    <MenuItem value="group">Group</MenuItem>
                   </Select>
                 </FormControl>
                 
@@ -1494,6 +1720,32 @@ const Members = () => {
                 API Error: {apiError}. Showing locally stored data.
               </Typography>
             </Alert>
+          )}
+          
+          {/* Group Statistics */}
+          {Object.keys(stats.groupStats).length > 0 && (
+            <Box sx={{ mt: 2 }}>
+              <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                Group Distribution:
+              </Typography>
+              <Stack direction="row" spacing={1} flexWrap="wrap" gap={1}>
+                {Object.entries(stats.groupStats).map(([groupId, group]) => (
+                  <Chip
+                    key={groupId}
+                    label={`${group.name}: ${group.total} members`}
+                    size="small"
+                    color="info"
+                    variant="outlined"
+                    icon={<FolderShared fontSize="small" />}
+                    onClick={() => setSelectedGroupFilter(groupId)}
+                    sx={{ 
+                      cursor: 'pointer',
+                      bgcolor: selectedGroupFilter === groupId ? 'info.light' : 'transparent'
+                    }}
+                  />
+                ))}
+              </Stack>
+            </Box>
           )}
         </CardContent>
       </Card>
@@ -1552,6 +1804,7 @@ const Members = () => {
         onClose={resetAddForm}
         newMember={newMember}
         onNewMemberChange={handleNewMemberChange}
+        onGroupChange={handleGroupChange}
         onGeneratePassword={generateTempPassword}
         onAddMember={handleAddMember}
         addLoading={addLoading}
@@ -1564,7 +1817,8 @@ const Members = () => {
           resetAddForm();
           setActiveTab(1);
         }}
-        currentUserGroupId={currentUserGroupId}
+        groups={groups}
+        loadingGroups={loadingGroups}
       />
 
       <BulkActionDialog
@@ -1609,6 +1863,7 @@ const AddMemberDialog = ({
   onClose,
   newMember,
   onNewMemberChange,
+  onGroupChange,
   onGeneratePassword,
   onAddMember,
   addLoading,
@@ -1618,7 +1873,8 @@ const AddMemberDialog = ({
   onCopy,
   onResetForm,
   onViewRegisteredUsers,
-  currentUserGroupId
+  groups,
+  loadingGroups
 }) => (
   <Dialog
     open={open}
@@ -1645,10 +1901,12 @@ const AddMemberDialog = ({
         <AddMemberForm
           newMember={newMember}
           onNewMemberChange={onNewMemberChange}
+          onGroupChange={onGroupChange}
           onGeneratePassword={onGeneratePassword}
           addError={addError}
           addLoading={addLoading}
-          currentUserGroupId={currentUserGroupId}
+          groups={groups}
+          loadingGroups={loadingGroups}
         />
       )}
     </DialogContent>
@@ -1674,10 +1932,12 @@ const AddMemberDialog = ({
 const AddMemberForm = ({
   newMember,
   onNewMemberChange,
+  onGroupChange,
   onGeneratePassword,
   addError,
   addLoading,
-  currentUserGroupId
+  groups,
+  loadingGroups
 }) => (
   <>
     {addError && (
@@ -1689,7 +1949,7 @@ const AddMemberForm = ({
     <Alert severity="info" sx={{ mb: 3, borderRadius: 2 }}>
       <Typography variant="body2">
         Registering a member creates a user account for login. 
-        Credentials will be saved locally in your browser.
+        Select the group where this member will participate.
       </Typography>
     </Alert>
     
@@ -1774,18 +2034,57 @@ const AddMemberForm = ({
           Generate
         </Button>
       </Grid>
-      <Grid item xs={12} md={6}>
-        <TextField 
-          fullWidth 
-          label="Group ID *"
-          value={newMember.groupId || currentUserGroupId}
-          onChange={onNewMemberChange('groupId')}
-          disabled={addLoading}
-          required
-          sx={{ mb: 2 }}
-          helperText="The stokvel/group this member belongs to"
-        />
+      
+      <Grid item xs={12}>
+        <FormControl fullWidth disabled={addLoading || loadingGroups} sx={{ mb: 2 }}>
+          <InputLabel>Select Group *</InputLabel>
+          <Select
+            value={newMember.groupId || ''}
+            label="Select Group *"
+            onChange={(e) => {
+              const selectedGroupId = e.target.value;
+              const selectedGroup = groups.find(g => g.id === selectedGroupId);
+              onGroupChange(selectedGroupId, selectedGroup ? selectedGroup.name : '');
+            }}
+            startAdornment={
+              <InputAdornment position="start">
+                <FolderShared />
+              </InputAdornment>
+            }
+          >
+            {loadingGroups ? (
+              <MenuItem disabled>
+                <CircularProgress size={20} sx={{ mr: 2 }} />
+                Loading groups...
+              </MenuItem>
+            ) : groups.length === 0 ? (
+              <MenuItem disabled>
+                No groups available. Create groups in the Admin panel first.
+              </MenuItem>
+            ) : (
+              groups.map((group) => (
+                <MenuItem key={group.id} value={group.id}>
+                  <Stack direction="row" alignItems="center" spacing={1}>
+                    <FolderShared fontSize="small" />
+                    <Typography>{group.name}</Typography>
+                    {group.productCount > 1 && (
+                      <Chip 
+                        label={`${group.productCount} products`}
+                        size="small"
+                        variant="outlined"
+                      />
+                    )}
+                  </Stack>
+                </MenuItem>
+              ))
+            )}
+          </Select>
+        </FormControl>
+        <Typography variant="caption" color="text.secondary">
+          The stokvel/group where this member will participate
+        </Typography>
       </Grid>
+      
       <Grid item xs={12} md={6}>
         <FormControl fullWidth disabled={addLoading}>
           <InputLabel>Role *</InputLabel>
@@ -1865,6 +2164,26 @@ const RegistrationSuccessContent = ({
               {registrationSuccess.firstName} {registrationSuccess.lastName}
             </Typography>
           </Box>
+          
+          {registrationSuccess.groupName && (
+            <Box>
+              <Typography variant="caption" color="text.secondary">
+                Assigned Group
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                <Chip 
+                  label={registrationSuccess.groupName}
+                  size="small"
+                  color="info"
+                  icon={<FolderShared fontSize="small" />}
+                  variant="outlined"
+                />
+                <Typography variant="body2" color="text.secondary">
+                  {registrationSuccess.groupId}
+                </Typography>
+              </Box>
+            </Box>
+          )}
           
           <Box>
             <Typography variant="caption" color="text.secondary">
@@ -2046,6 +2365,11 @@ const DeleteConfirmationDialog = ({ open, onClose, member, onConfirm }) => (
       {member?.phone && (
         <Typography variant="body2" color="text.secondary">
           Phone: {member.phone}
+        </Typography>
+      )}
+      {member?.groupName && (
+        <Typography variant="body2" color="text.secondary">
+          Group: {member.groupName}
         </Typography>
       )}
       {member?.isLocalRecord && (

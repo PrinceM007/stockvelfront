@@ -78,7 +78,7 @@ const menuItems = [
   { text: 'Loans', icon: <AttachMoney />, path: '/loans' },
   { text: 'Chat', icon: <ChatIcon />, path: '/chat' },
   { text: 'Reports', icon: <BarChart />, path: '/reports' },
-  { text: 'Admin', icon: <Settings />, path: '/admin/roles' },
+  { text: 'Admin', icon: <Settings />, path: '/admin' },
 ];
 
 const quickActions = [
@@ -1350,80 +1350,8 @@ const DashboardLayout = () => {
                   border: `1px solid ${alpha(theme.palette.primary.main, 0.1)}`,
                 }}
               >
-                <Typography variant="caption" fontWeight={600} color="text.secondary" sx={{ mb: 1, display: 'block' }}>
-                  System Status
-                </Typography>
-                <Stack spacing={1}>
-                  <Box>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                      <Typography variant="caption" color="text.secondary">
-                        Members
-                      </Typography>
-                      <Typography variant="caption" fontWeight={600}>
-                        {stats.members}
-                      </Typography>
-                    </Box>
-                    <LinearProgress 
-                      variant="determinate" 
-                      value={Math.min(stats.members, 100)} 
-                      sx={{ 
-                        height: 4,
-                        borderRadius: 2,
-                        bgcolor: alpha(theme.palette.primary.main, 0.1),
-                        '& .MuiLinearProgress-bar': {
-                          bgcolor: 'primary.main',
-                          borderRadius: 2,
-                        }
-                      }}
-                    />
-                  </Box>
-                  <Box>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                      <Typography variant="caption" color="text.secondary">
-                        Contributions
-                      </Typography>
-                      <Typography variant="caption" fontWeight={600}>
-                        {formatCurrency(stats.contributions)}
-                      </Typography>
-                    </Box>
-                    <LinearProgress 
-                      variant="determinate" 
-                      value={Math.min((stats.contributions / 100000) * 100, 100)} 
-                      sx={{ 
-                        height: 4,
-                        borderRadius: 2,
-                        bgcolor: alpha(theme.palette.success.main, 0.1),
-                        '& .MuiLinearProgress-bar': {
-                          bgcolor: 'success.main',
-                          borderRadius: 2,
-                        }
-                      }}
-                    />
-                  </Box>
-                  <Box>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                      <Typography variant="caption" color="text.secondary">
-                        Active Chats
-                      </Typography>
-                      <Typography variant="caption" fontWeight={600}>
-                        {unreadChatCount}
-                      </Typography>
-                    </Box>
-                    <LinearProgress 
-                      variant="determinate" 
-                      value={Math.min(unreadChatCount * 10, 100)} 
-                      sx={{ 
-                        height: 4,
-                        borderRadius: 2,
-                        bgcolor: alpha(theme.palette.info.main, 0.1),
-                        '& .MuiLinearProgress-bar': {
-                          bgcolor: 'info.main',
-                          borderRadius: 2,
-                        }
-                      }}
-                    />
-                  </Box>
-                </Stack>
+               
+              
               </Paper>
             </Grow>
           )}

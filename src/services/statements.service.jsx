@@ -1,26 +1,34 @@
 import api from '../api/axios';
-import { API_ENDPOINTS } from '../api/endpoints';
+import { ENDPOINTS } from '../api/endpoints';
 
 export const statementsService = {
-  // Generate statement
-  generateStatement: async (params) => {
-    try {
-      const response = await api.post(API_ENDPOINTS.STATEMENTS.GENERATE, null, {
-        params
-      });
-      return response.data;
-    } catch (error) {
-      throw error.response?.data || error.message;
-    }
+  getMyStatements: async () => {
+    const response = await api.get(ENDPOINTS.STATEMENTS.ME);
+    return response.data;
   },
 
-  // Get statements by member
-  getStatementsByMember: async (memberId) => {
-    try {
-      const response = await api.get(API_ENDPOINTS.STATEMENTS.BY_MEMBER(memberId));
-      return response.data;
-    } catch (error) {
-      throw error.response?.data || error.message;
-    }
+  getMyStatementById: async (id) => {
+    const response = await api.get(ENDPOINTS.STATEMENTS.ME_BY_ID(id));
+    return response.data;
+  },
+
+  getTenantStatements: async () => {
+    const response = await api.get(ENDPOINTS.STATEMENTS.TENANT_MONTHLY);
+    return response.data;
+  },
+
+  getTenantStatementById: async (id) => {
+    const response = await api.get(ENDPOINTS.STATEMENTS.TENANT_MONTHLY_BY_ID(id));
+    return response.data;
+  },
+
+  generateTenantStatement: async (year, month) => {
+    const response = await api.post(ENDPOINTS.STATEMENTS.TENANT_MONTHLY_RUN, { year, month });
+    return response.data;
+  },
+
+  generateMemberStatements: async (year, month) => {
+    const response = await api.post(ENDPOINTS.STATEMENTS.MEMBERS_RUN, { year, month });
+    return response.data;
   },
 };

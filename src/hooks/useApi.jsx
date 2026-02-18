@@ -1,20 +1,21 @@
 import { useState, useCallback } from 'react';
 
-const useApi = (apiFunction) => {
+export const useApi = (apiFunction) => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   const execute = useCallback(async (...args) => {
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
-      setError(null);
       const result = await apiFunction(...args);
       setData(result);
-      return result;
+      return { success: true, data: result };
     } catch (err) {
-      setError(err);
-      throw err;
+      const errorMessage = err.response?.data?.detail || err.message || 'An error occurred';
+      setError(errorMessage);
+      return { success: false, error: errorMessage };
     } finally {
       setLoading(false);
     }
@@ -22,5 +23,3 @@ const useApi = (apiFunction) => {
 
   return { data, loading, error, execute };
 };
-
-export default useApi;

@@ -1,115 +1,71 @@
 import api from '../api/axios';
-import { API_ENDPOINTS } from '../api/endpoints';
+import { ENDPOINTS } from '../api/endpoints';
 
 export const loansService = {
-  // Create loan
-  createLoan: async (loanData) => {
-    try {
-      const response = await api.post(API_ENDPOINTS.LOANS.BASE, loanData);
-      
-      // Store the created loan in localStorage for display
-      if (response.data && response.data.id) {
-        const storedLoans = JSON.parse(localStorage.getItem('stokvel_loans') || '[]');
-        storedLoans.push({
-          ...response.data,
-          createdAt: new Date().toISOString(),
-        });
-        localStorage.setItem('stokvel_loans', JSON.stringify(storedLoans));
-      }
-      
-      return response.data;
-    } catch (error) {
-      throw error.response?.data || error;
-    }
+  // Get current member's loans
+  getMyLoans: async () => {
+    const response = await api.get(ENDPOINTS.LOANS.ME);
+    return response.data;
   },
 
-  // Get loan schedule
-  getLoanSchedule: async (loanId) => {
-    try {
-      const response = await api.get(API_ENDPOINTS.LOANS.SCHEDULE(loanId));
-      return response.data;
-    } catch (error) {
-      throw error.response?.data || error;
-    }
+  // Get all loans (admin only)
+  getAllLoans: async () => {
+    const response = await api.get(ENDPOINTS.LOANS.BASE);
+    return response.data;
   },
 
-  // Get all loans - handles missing GET endpoint gracefully
-  getLoans: async (params = {}) => {
-    try {
-      // Try to get loans from localStorage first (for loans created via the app)
-      const storedLoans = JSON.parse(localStorage.getItem('stokvel_loans') || '[]');
-      
-      // Also try the API endpoint if it exists
-      try {
-        const response = await api.get(API_ENDPOINTS.LOANS.BASE, { params });
-        if (response.data && Array.isArray(response.data)) {
-          // Store API loans for future use
-          localStorage.setItem('stokvel_loans_api', JSON.stringify(response.data));
-          return response.data;
-        }
-      } catch (apiError) {
-        console.warn('GET /api/Loans endpoint not available (405 Method Not Allowed), using stored loans');
-      }
-      
-      // Filter stored loans based on params
-      let filteredLoans = storedLoans;
-      
-      if (params.status && params.status !== 'all') {
-        filteredLoans = filteredLoans.filter(loan => 
-          loan.status?.toLowerCase() === params.status.toLowerCase()
-        );
-      }
-      
-      if (params.memberId) {
-        filteredLoans = filteredLoans.filter(loan => loan.memberId === params.memberId);
-      }
-      
-      return filteredLoans;
-      
-    } catch (error) {
-      console.error('Error in getLoans:', error);
-      return [];
-    }
+  // Get loan by ID
+  getLoanById: async (loanId) => {
+    const response = await api.get(ENDPOINTS.LOANS.BY_ID(loanId));
+    return response.data;
   },
 
-  // Approve loan (temporary solution)
-  approveLoan: async (loanId, approvalData) => {
-    try {
-      // Update in localStorage
-      const storedLoans = JSON.parse(localStorage.getItem('stokvel_loans') || '[]');
-      const updatedLoans = storedLoans.map(loan => 
-        loan.id === loanId ? { 
-          ...loan, 
-          status: 'approved',
-          approvedAt: new Date().toISOString(),
-          ...approvalData 
-        } : loan
-      );
-      localStorage.setItem('stokvel_loans', JSON.stringify(updatedLoans));
-      
-      return { success: true, id: loanId, status: 'approved' };
-    } catch (error) {
-      throw error.response?.data || error;
-    }
+  // Request a new loan
+  requestLoan: async (loanData) => {
+    const response = await api.post(ENDPOINTS.LOANS.BASE, {
+      memberId: loanData.memberId,
+      principal: loanData.principal,
+      termMonths: loanData.termMonths,
+      notes: loanData.notes || '',
+    });
+    return response.data;
   },
 
-  // Reject loan (temporary solution)
-  rejectLoan: async (loanId) => {
-    try {
-      // Update in localStorage
-      const storedLoans = JSON.parse(localStorage.getItem('stokvel_loans') || '[]');
-      const updatedLoans = storedLoans.map(loan => 
-        loan.id === loanId ? { 
-          ...loan, 
-          status: 'rejected',
-          rejectedAt: new Date().toISOString()
-        } : loan
-      );
-      localStorage.setItem('stokvel_loans', JSON.stringify(updatedLoans));
-      
-      return { success: true, id: loanId, status: 'rejected' };
-    } catch (error) {
-      throw error.response?.data || error;
-    }
-  }
+  // Approve/reject loan (Chairperson/TenantAdmin only)
+  approveLoan: async (loanId, approve, notes = '') => {
+    const response = await api.post(ENDPOINTS.LOANS.APPROVE(loanId), {
+      notes,
+      approve,
+    });
+    return response.data;
+  },
+
+  // Disburse loan (Treasurer only)
+  disburseLoan: async (loanId, amount, reference, idempotencyKey) => {
+    const response = await api.post(ENDPOINTS.LOANS.DISBURSE(loanId), {
+      amount,
+      reference,
+    }, {
+      headers: { 'Idempotency-Key': idempotencyKey }
+    });
+    return response.data;
+  },
+
+  // Record loan repayment
+  recordRepayment: async (loanId, amount, paidAtUtc, reference, idempotencyKey) => {
+    const response = await api.post(ENDPOINTS.LOANS.REPAYMENTS(loanId), {
+      amount,
+      paidAtUtc,
+      reference,
+    }, {
+      headers: { 'Idempotency-Key': idempotencyKey }
+    });
+    return response.data;
+  },
+
+  // Post monthly interest (admin only)
+  postInterest: async (year, month) => {
+    const response = await api.post(ENDPOINTS.LOANS.INTEREST_POST, { year, month });
+    return response.data;
+  },
 };

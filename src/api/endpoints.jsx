@@ -1,70 +1,120 @@
-export const API_ENDPOINTS = {
-  // Auth
+// Base API URL is handled by axios instance
+export const ENDPOINTS = {
+  // Auth endpoints
   AUTH: {
-    LOGIN: '/api/Auth/login',
-    REGISTER: '/api/Auth/register',
+    LOGIN: '/auth/login',
+    REFRESH: '/auth/refresh',
+    LOGOUT: '/auth/logout',
+    ME: '/auth/me',
+    PASSWORD_RESET_REQUEST: '/auth/password-reset/request',
+    PASSWORD_RESET_VERIFY: '/auth/password-reset/verify',
+    TWO_FA_INITIATE: '/auth/2fa/initiate',
+    TWO_FA_VERIFY: '/auth/2fa/verify',
+    PLATFORM_ADMIN_LOGIN: '/auth/platform-admin/login',
   },
 
-  // Members
+  // Members endpoints
   MEMBERS: {
-    BASE: '/api/Members',
-    BY_ID: (id) => `/api/Members/${id}`,
-    CONTRIBUTIONS: (id) => `/api/Members/${id}/contributions`,
-    CONTRIBUTIONS_SUMMARY: (id) => `/api/Members/${id}/contributions/summary`,
+    BASE: '/members',
+    ME: '/members/me',
+    SUMMARY: '/members/me/summary',
+    BY_ID: (id) => `/members/${id}`,
   },
 
-  // Contributions
+  // Contributions endpoints
   CONTRIBUTIONS: {
-    BASE: '/api/Contributions',
-    BY_ID: (id) => `/api/Contributions/${id}`,
+    BASE: '/contributions',
+    ME: '/contributions/me',
+    PERIODS: '/contributions/periods',
+    EXPECTATIONS_RUN: '/contributions/expectations/run',
+    PAYMENTS: '/contributions/payments',
+    BY_MEMBER: (memberId) => `/contributions?memberId=${memberId}`,
   },
 
-  // Bank Accounts
-  BANK_ACCOUNTS: {
-    BASE: '/api/BankAccounts',
-    BY_MEMBER: (memberId) => `/api/BankAccounts/member/${memberId}`,
-  },
-
-  // Chat
-  CHAT: {
-    BASE: '/api/ChatMessages',
-    BY_ID: (id) => `/api/ChatMessages/${id}`,
-  },
-
-  // Invoices
-  INVOICES: {
-    BASE: '/api/Invoices',
-    BY_MEMBER: (memberId) => `/api/Invoices/member/${memberId}`,
-    BY_ID: (id) => `/api/Invoices/${id}`,
-    PAYMENTS: (id) => `/api/Invoices/${id}/payments`,
-  },
-
-  // Loans
+  // Loans endpoints
   LOANS: {
-    BASE: '/api/Loans',
-    SCHEDULE: (loanId) => `/api/Loans/${loanId}/schedule`,
+    BASE: '/loans',
+    ME: '/loans/me',
+    APPROVE: (id) => `/loans/${id}/approve`,
+    DISBURSE: (id) => `/loans/${id}/disburse`,
+    REPAYMENTS: (id) => `/loans/${id}/repayments`,
+    INTEREST_POST: '/loans/interest/post',
+    BY_ID: (id) => `/loans/${id}`,
   },
 
-  // Notifications
-  NOTIFICATIONS: {
-    EMAIL: '/api/Notifications/email',
-    SMS: '/api/Notifications/sms',
+  // Fees endpoints
+  FEES: {
+    RULES: '/fees/rules',
+    ME: '/fees/me',
+    PAYMENTS: '/fees/payments',
   },
 
-  // Statements
+  // Penalties endpoints
+  PENALTIES: {
+    RUN: '/penalties/run',
+  },
+
+  // Distributions/Benefits endpoints
+  BENEFITS: {
+    ME: '/benefits/me',
+  },
+  DISTRIBUTIONS: {
+    BASE: '/distributions',
+    ALLOCATE: (id) => `/distributions/${id}/allocate`,
+    COLLECT: (id) => `/distributions/${id}/collect`,
+  },
+
+  // Ledger endpoints
+  LEDGER: {
+    BASE: '/ledger',
+    ME: '/ledger/me',
+  },
+
+  // Statements endpoints
   STATEMENTS: {
-    GENERATE: '/api/Statements/generate',
-    BY_MEMBER: (memberId) => `/api/Statements/member/${memberId}`,
+    TENANT_MONTHLY_RUN: '/statements/tenant/monthly/run',
+    TENANT_MONTHLY: '/statements/tenant/monthly',
+    TENANT_MONTHLY_BY_ID: (id) => `/statements/tenant/monthly/${id}`,
+    MEMBERS_RUN: '/statements/members/run',
+    ME: '/statements/me',
+    ME_BY_ID: (id) => `/statements/me/${id}`,
   },
 
-  // Subscriptions
-  SUBSCRIPTIONS: {
-    BASE: '/api/Subscriptions',
-    BY_MEMBER: (memberId) => `/api/Subscriptions/by-member/${memberId}`,
+  // Tenant endpoints
+  TENANT: {
+    BASE: '/tenant',
+    USERS: '/tenant/users',
+    USER_BY_ID: (id) => `/tenant/users/${id}`,
+    USER_SUSPEND: (id) => `/tenant/users/${id}/suspend`,
+    USER_RESTORE: (id) => `/tenant/users/${id}/restore`,
   },
 
-  // Webhooks
-  WEBHOOKS: {
-    GOOGLE_PLAY: '/api/webhooks/google-play',
+  // Platform endpoints
+  PLATFORM: {
+    REGISTER: '/platform/register',
+    HEALTH: '/platform/health',
+    NOTIFICATIONS_SETTINGS: '/platform/notifications/settings',
+    NOTIFICATIONS_TEST: '/platform/notifications/test',
+    NOTIFICATIONS_TEST_SMTP: '/platform/notifications/test-smtp',
+    NOTIFICATIONS_TEST_SMPP: '/platform/notifications/test-smpp',
+  },
+
+  // Platform Admin endpoints
+  PLATFORM_ADMIN: {
+    ME: '/platform-admin/me',
+    ADMINS: '/platform-admin/admins',
+    ADMIN_BY_ID: (id) => `/platform-admin/admins/${id}`,
+    ADMIN_SUSPEND: (id) => `/platform-admin/admins/${id}/suspend`,
+    ADMIN_RESTORE: (id) => `/platform-admin/admins/${id}/restore`,
+    TENANTS: '/platform-admin/tenants',
+    TENANT_BY_ID: (id) => `/platform-admin/tenants/${id}`,
+    TENANT_SUSPEND: (id) => `/platform-admin/tenants/${id}/suspend`,
+    TENANT_ACTIVATE: (id) => `/platform-admin/tenants/${id}/activate`,
+    TENANT_USERS: (tenantId) => `/platform-admin/tenants/${tenantId}/users`,
+    TENANT_USER_BY_ID: (tenantId, userId) => `/platform-admin/tenants/${tenantId}/users/${userId}`,
+    TENANT_USER_SUSPEND: (tenantId, userId) => `/platform-admin/tenants/${tenantId}/users/${userId}/suspend`,
+    TENANT_USER_RESTORE: (tenantId, userId) => `/platform-admin/tenants/${tenantId}/users/${userId}/restore`,
+    TENANT_USER_RESET_PASSWORD: (tenantId, userId) => `/platform-admin/tenants/${tenantId}/users/${userId}/reset-password`,
+    TENANT_RECOVER: (tenantId) => `/platform-admin/tenants/${tenantId}/recover`,
   },
 };
